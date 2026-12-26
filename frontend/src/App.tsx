@@ -22,7 +22,9 @@ function Layout() {
 
   return (
     <>
-      <a className="skip-link button" href="#content">{ru.skip}</a>
+      <a className="skip-link button" href="#content">
+        {ru.skip}
+      </a>
       <header className="site-header">
         <div className="container header-content">
           <Link className="brand" to="/">
@@ -30,12 +32,22 @@ function Layout() {
             {ru.title}
           </Link>
           <nav aria-label={ru.navigation}>
-            <NavLink to="/"><LayoutGrid />{ru.catalog}</NavLink>
-            <NavLink to="/my-recipes"><BookOpen />{ru.myRecipes}</NavLink>
-            <NavLink to="/favorites"><Heart />{ru.favorites}</NavLink>
+            <NavLink to="/">
+              <LayoutGrid />
+              {ru.catalog}
+            </NavLink>
+            <NavLink to="/my-recipes">
+              <BookOpen />
+              {ru.myRecipes}
+            </NavLink>
+            <NavLink to="/favorites">
+              <Heart />
+              {ru.favorites}
+            </NavLink>
           </nav>
           <NavLink className="login-link" to="/login">
-            <UserRound />{ru.login}
+            <UserRound />
+            {ru.login}
           </NavLink>
         </div>
       </header>
@@ -58,15 +70,24 @@ export default function App() {
           <Route element={<Layout />}>
             <Route index element={<RecipePages />} />
             <Route path="recipes/:id" element={<RecipePages />} />
-            <Route path="my-recipes" element={
-              <PageState icon={BookOpen} title={ru.myRecipes} description={ru.myRecipesHint} />
-            } />
-            <Route path="favorites" element={
-              <PageState icon={Heart} title={ru.favorites} description={ru.favoritesHint} />
-            } />
-            <Route path="login" element={
-              <PageState icon={UserRound} title={ru.account} description={ru.accountHint} />
-            } />
+            <Route
+              path="my-recipes"
+              element={
+                <PageState icon={BookOpen} title={ru.myRecipes} description={ru.myRecipesHint} />
+              }
+            />
+            <Route
+              path="favorites"
+              element={
+                <PageState icon={Heart} title={ru.favorites} description={ru.favoritesHint} />
+              }
+            />
+            <Route
+              path="login"
+              element={
+                <PageState icon={UserRound} title={ru.account} description={ru.accountHint} />
+              }
+            />
             <Route path="*" element={<NotFound />} />
           </Route>
         </Routes>

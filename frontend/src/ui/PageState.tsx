@@ -20,10 +20,13 @@ export function PageState({ title, description, icon: Icon, onRetry }: PageState
       </div>
       {onRetry ? (
         <button type="button" className="button" onClick={onRetry}>
-          <RotateCw />{ru.retry}
+          <RotateCw />
+          {ru.retry}
         </button>
       ) : (
-        <Link className="button" to="/">{ru.back}</Link>
+        <Link className="button" to="/">
+          {ru.back}
+        </Link>
       )}
     </section>
   )
@@ -43,6 +46,10 @@ export function LoadingState({ label }: { label: string }) {
   )
 }
 
-export function ErrorState({ title, description, onRetry }: Required<Omit<PageStateProps, 'icon'>>) {
+export function ErrorState({
+  title,
+  description,
+  onRetry,
+}: Required<Omit<PageStateProps, 'icon'>>) {
   return <PageState icon={CircleAlert} title={title} description={description} onRetry={onRetry} />
 }

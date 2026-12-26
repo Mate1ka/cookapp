@@ -309,6 +309,23 @@ cookapp/
 
 Каркасы [backend](backend/) и [frontend](frontend/) уже созданы. Конфигурация локальной базы находится в [infra](infra/). Зависимости, сборка и тесты каждой части изолированы в своей папке. Общие конфигурации и сценарии CI размещаем в корне репозитория.
 
+#### Проверки качества
+
+Выполняйте команды из корня репозитория. Нужны .NET 10 SDK и [Node.js с pnpm](#запуск-веб-клиента). Перед первой проверкой выполните `dotnet restore backend/CookApp.slnx` и `pnpm --dir frontend install --frozen-lockfile`. Для двух тестов с реальной базой [запустите PostgreSQL и задайте строку подключения](#локальный-postgresql).
+
+| Задача | Backend (C#) | Frontend (TypeScript и TSX) |
+|---|---|---|
+| `lint` | `dotnet build backend/CookApp.slnx -warnaserror` | `pnpm --dir frontend lint` |
+| `format:check` | `dotnet format backend/CookApp.slnx --verify-no-changes` | `pnpm --dir frontend format:check` |
+| `format` | `dotnet format backend/CookApp.slnx` | `pnpm --dir frontend format` |
+| `typecheck` | Компилятор проверяет типы при сборке | `pnpm --dir frontend typecheck` |
+| `test` | `dotnet test backend/CookApp.slnx` | `pnpm --dir frontend test` |
+| `build` | `dotnet build backend/CookApp.slnx` | `pnpm --dir frontend build` |
+
+`lint` завершится с ошибкой при предупреждениях [анализаторов .NET](backend/Directory.Build.props) или [Oxlint](frontend/.oxlintrc.json). Для проверки без изменения исходников используйте `format:check`. Команда `format` применит исправления через `dotnet format` или [Oxfmt](frontend/.oxfmtrc.json).
+
+[EditorConfig](.editorconfig) задаёт UTF-8, переводы строк LF и отступы пробелами (четыре в C#, два в TypeScript). [Атрибуты Git](.gitattributes) сохраняют LF при извлечении текстовых файлов на всех платформах.
+
 ### Backend
 
 - **C# и ASP.NET Core Web API** на .NET 10 LTS;
@@ -422,15 +439,7 @@ pnpm dev
 
 React Router отвечает за переходы и страницу 404. TanStack Query загружает каталог и позволяет повторить запрос при ошибке. React Hook Form и Zod проверяют форму, Zod также проверяет формат ответа. Общие состояния страниц и обработчик ошибок отрисовки находятся в [src/ui](frontend/src/ui/). Используем стандартные элементы HTML и [CSS с переменными тёмной темы](frontend/src/index.css). Шрифты Lora и Manrope и иконки Lucide входят в сборку.
 
-Команды проверки выполняются из `frontend/`.
-
-| Команда | Действие |
-|---|---|
-| `pnpm typecheck` | Проверить типы приложения, тестов и конфигурации Vite |
-| `pnpm lint` | Проверить код с помощью Oxlint |
-| `pnpm test` | Однократно запустить тесты Vitest и Testing Library |
-| `pnpm build` | Проверить типы и собрать приложение в `dist/` |
-| `pnpm preview` | Локально открыть собранное приложение после `pnpm build` |
+[Команды проверки и сборки](#проверки-качества) приведены для корня репозитория. В каталоге `frontend/` опустите `--dir frontend`. Команда `pnpm build` проверяет типы и собирает приложение в `dist/`. Для локального просмотра сборки выполните `pnpm preview`.
 
 ### Мобильное приложение в перспективе
 

@@ -4,15 +4,17 @@ const catalogSchema = z.object({
   city: z.string().min(1),
   source: z.string().min(1),
   period: z.string().min(1),
-  recipes: z.array(z.object({
-    id: z.string().regex(/^[a-z0-9-]+$/),
-    name: z.string().min(1),
-    minutes: z.int().positive(),
-    servings: z.int().positive(),
-    purchaseCost: z.number().nonnegative(),
-    ingredients: z.array(z.string()),
-    directions: z.string(),
-  })),
+  recipes: z.array(
+    z.object({
+      id: z.string().regex(/^[a-z0-9-]+$/),
+      name: z.string().min(1),
+      minutes: z.int().positive(),
+      servings: z.int().positive(),
+      purchaseCost: z.number().nonnegative(),
+      ingredients: z.array(z.string()),
+      directions: z.string(),
+    }),
+  ),
 })
 
 export type Catalog = z.infer<typeof catalogSchema>

@@ -69,7 +69,7 @@ public sealed class TestController : ControllerBase
     public IActionResult Create(TestInput input) => Ok();
 
     [HttpGet("failure")]
-    public IActionResult Fail() => throw new InvalidOperationException("private-message");
+    public IActionResult Fail() => throw new InvalidOperationException($"private-message for {Request.Path}");
 }
 
 public sealed class TestInput

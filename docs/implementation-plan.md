@@ -62,8 +62,8 @@
   Подключены React Router, TanStack Query, React Hook Form и Zod. Добавлены общая навигация, страница 404, обработчик ошибок отрисовки, состояния загрузки и ошибки с повторным запросом. В [демонстрационном каталоге](../README.md#запуск-веб-клиента) проверены адаптивная тёмная тема, форма и отображение суммы всей покупки. Используем семантический HTML, общие React-компоненты и CSS с переменными темы.
 - [x] **INF-05. Настроить общий контур API.**
   В [API](../backend/src/CookApp.Api/Program.cs) настроены префикс `/api/v1`, OpenAPI, CORS по списку адресов frontend, `ProblemDetails` с ошибками валидации и структурированные JSON-логи с идентификатором запроса. [Интеграционные тесты](../backend/tests/CookApp.IntegrationTests/) проверяют контракт, `/health/live` без базы и `/health/ready` с доступным и недоступным PostgreSQL. [Настройка и проверка](../README.md#контракт-api-и-проверка-готовности).
-- [ ] **INF-06. Настроить инструменты качества.**
-  Добавить `.editorconfig` и `.gitattributes` с едиными переводами строк. Настроить форматирование и линтеры для C# и TypeScript, команды `lint`, `format`, `typecheck`, `test`, `build` в корне или в README.
+- [x] **INF-06. Настроить инструменты качества.**
+  В [`.editorconfig`](../.editorconfig) и [`.gitattributes`](../.gitattributes) закреплены переводы строк LF. Для C# настроены анализаторы .NET 10 и `dotnet format`, для TypeScript и TSX — Oxlint и Oxfmt. В README собраны [команды проверки, форматирования, тестирования и сборки](../README.md#проверки-качества).
 - [ ] **INF-07. Создать тестовую инфраструктуру и CI.**
   Для backend: xUnit, `WebApplicationFactory`, Testcontainers для PostgreSQL или отдельный сервис PostgreSQL в CI. Для frontend: Vitest + Testing Library, Playwright и один smoke-тест. В CI запускать сборку, линтеры, проверку типов и тесты backend/frontend с PostgreSQL; включить кеширование зависимостей.
 - [ ] **INF-08. Описать локальный запуск.**

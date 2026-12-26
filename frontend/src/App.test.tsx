@@ -9,7 +9,10 @@ const fetchCatalog = vi.fn()
 beforeEach(() => {
   window.history.replaceState(null, '', '/')
   vi.stubGlobal('scrollTo', vi.fn())
-  vi.stubGlobal('fetch', fetchCatalog.mockImplementation(async () => Response.json(catalog)))
+  vi.stubGlobal(
+    'fetch',
+    fetchCatalog.mockImplementation(async () => Response.json(catalog)),
+  )
 })
 
 afterEach(() => {
@@ -24,7 +27,9 @@ test('загружает каталог и показывает сумму вс�
   expect(screen.getByRole('status').textContent).toContain('Загружаем')
   await screen.findByRole('heading', { name: 'Что приготовить?' })
   expect(screen.getByText('Казань · Росстат · октябрь 2026 · Пример цен')).toBeDefined()
-  expect(screen.getByRole('link', { name: /Тыквенный крем-суп.*≈ 140 ₽ за всю покупку/ })).toBeDefined()
+  expect(
+    screen.getByRole('link', { name: /Тыквенный крем-суп.*≈ 140 ₽ за всю покупку/ }),
+  ).toBeDefined()
 })
 
 test('проверяет бюджет, сохраняет фильтры при возврате из карточки и сбрасывает их', async () => {
@@ -80,7 +85,11 @@ test('перехватывает ошибку отрисовки и повтор
     if (broken) throw new Error('test')
     return <p>Готово</p>
   }
-  render(<ErrorBoundary><Page /></ErrorBoundary>)
+  render(
+    <ErrorBoundary>
+      <Page />
+    </ErrorBoundary>,
+  )
   expect(screen.getByRole('alert').textContent).toContain('Не удалось показать')
   broken = false
   fireEvent.click(screen.getByRole('button', { name: 'Повторить' }))

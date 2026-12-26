@@ -12,7 +12,9 @@
     "build": "pnpm typecheck && vite build",
     "typecheck": "tsc -b",
     "test": "vitest run",
-    "lint": "oxlint src vite.config.ts",
+    "lint": "oxlint --deny-warnings src vite.config.ts",
+    "format": "oxfmt --write \"src/**/*.{ts,tsx}\" vite.config.ts",
+    "format:check": "oxfmt --check \"src/**/*.{ts,tsx}\" vite.config.ts",
     "preview": "vite preview"
   },
   "dependencies": {
@@ -35,6 +37,7 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
     "jsdom": "^31.3.0",
+    "oxfmt": "^0.84.0",
     "oxlint": "^1.98.0",
     "typescript": "~7.1.2",
     "vite": "^8.4.5",

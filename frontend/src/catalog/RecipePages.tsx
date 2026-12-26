@@ -1,6 +1,14 @@
 import { useQuery } from '@tanstack/react-query'
 import {
-  ArrowDownUp, ArrowLeft, ArrowRight, ChevronDown, Clock3, MapPin, ShoppingBasket, UsersRound, X,
+  ArrowDownUp,
+  ArrowLeft,
+  ArrowRight,
+  ChevronDown,
+  Clock3,
+  MapPin,
+  ShoppingBasket,
+  UsersRound,
+  X,
 } from 'lucide-react'
 import { Link, useLocation, useParams, useSearchParams } from 'react-router'
 import { ru } from '../ru'
@@ -20,7 +28,9 @@ export function RecipePages() {
 
   if (isPending) return <LoadingState label={ru.loading} />
   if (isError) {
-    return <ErrorState title={ru.loadError} description={ru.loadErrorHint} onRetry={() => refetch()} />
+    return (
+      <ErrorState title={ru.loadError} description={ru.loadErrorHint} onRetry={() => refetch()} />
+    )
   }
   if (!id) return <CatalogPage catalog={data} />
 
@@ -40,8 +50,14 @@ function PriceSource({ catalog }: { catalog: Catalog }) {
 function RecipeMeta({ recipe }: { recipe: Recipe }) {
   return (
     <div className="recipe-meta">
-      <span><Clock3 />{ru.minutes(recipe.minutes)}</span>
-      <span><UsersRound />{ru.servings(recipe.servings)}</span>
+      <span>
+        <Clock3 />
+        {ru.minutes(recipe.minutes)}
+      </span>
+      <span>
+        <UsersRound />
+        {ru.servings(recipe.servings)}
+      </span>
     </div>
   )
 }
@@ -49,7 +65,9 @@ function RecipeMeta({ recipe }: { recipe: Recipe }) {
 function PurchaseCost({ cost }: { cost: number }) {
   return (
     <p className="purchase">
-      <strong><ShoppingBasket />≈ {cost.toLocaleString('ru-RU')} ₽</strong>{' '}
+      <strong>
+        <ShoppingBasket />≈ {cost.toLocaleString('ru-RU')} ₽
+      </strong>{' '}
       {ru.purchase}
     </p>
   )
@@ -65,10 +83,14 @@ function CatalogPage({ catalog }: { catalog: Catalog }) {
   // В макете отбираем примеры по готовым суммам. Реальный подбор выполнит API.
   const recipes = catalog.recipes
     .filter(recipe => !budget || recipe.purchaseCost <= Number(budget))
-    .filter(recipe => [recipe.name, ...recipe.ingredients].some(
-      text => text.toLowerCase().includes(query.toLowerCase()),
-    ))
-    .sort((a, b) => descending ? b.purchaseCost - a.purchaseCost : a.purchaseCost - b.purchaseCost)
+    .filter(recipe =>
+      [recipe.name, ...recipe.ingredients].some(text =>
+        text.toLowerCase().includes(query.toLowerCase()),
+      ),
+    )
+    .sort((a, b) =>
+      descending ? b.purchaseCost - a.purchaseCost : a.purchaseCost - b.purchaseCost,
+    )
 
   function applySearch(values: SearchValues) {
     const next = new URLSearchParams()
@@ -88,8 +110,13 @@ function CatalogPage({ catalog }: { catalog: Catalog }) {
           <PriceSource catalog={catalog} />
           <div className="catalog-controls">
             {hasFilters && (
-              <button type="button" className="reset" onClick={() => applySearch({ query: '', budget: '' })}>
-                <X />{ru.search.reset}
+              <button
+                type="button"
+                className="reset"
+                onClick={() => applySearch({ query: '', budget: '' })}
+              >
+                <X />
+                {ru.search.reset}
               </button>
             )}
             <label className="sort">
@@ -143,12 +170,15 @@ function CatalogPage({ catalog }: { catalog: Catalog }) {
   )
 }
 
-function RecipePage({ recipe, catalog }: { recipe: Recipe, catalog: Catalog }) {
+function RecipePage({ recipe, catalog }: { recipe: Recipe; catalog: Catalog }) {
   const { search } = useLocation()
   return (
     <article className="recipe-page container">
       <title>{`${recipe.name} · ${ru.title}`}</title>
-      <Link className="back" to={{ pathname: '/', search }}><ArrowLeft />{ru.back}</Link>
+      <Link className="back" to={{ pathname: '/', search }}>
+        <ArrowLeft />
+        {ru.back}
+      </Link>
       <div className="recipe-overview">
         <img src={`/demo/${recipe.id}.webp`} width="880" height="495" alt="" />
         <div>
@@ -162,7 +192,9 @@ function RecipePage({ recipe, catalog }: { recipe: Recipe, catalog: Catalog }) {
         <section>
           <h2>{ru.ingredients}</h2>
           <ul>
-            {recipe.ingredients.map(item => <li key={item}>{item}</li>)}
+            {recipe.ingredients.map(item => (
+              <li key={item}>{item}</li>
+            ))}
           </ul>
         </section>
         <section>

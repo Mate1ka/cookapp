@@ -6,10 +6,14 @@ import { ru } from '../ru'
 
 const schema = z.object({
   query: z.string().trim(),
-  budget: z.string().trim().transform(value => value.replace(',', '.')).refine(
-    value => !value || (/^\d+(\.\d+)?$/.test(value) && Number.isFinite(Number(value))),
-    ru.search.invalidBudget,
-  ),
+  budget: z
+    .string()
+    .trim()
+    .transform(value => value.replace(',', '.'))
+    .refine(
+      value => !value || (/^\d+(\.\d+)?$/.test(value) && Number.isFinite(Number(value))),
+      ru.search.invalidBudget,
+    ),
 })
 
 export type SearchValues = z.infer<typeof schema>
@@ -20,7 +24,11 @@ type CatalogSearchProps = {
 }
 
 export function CatalogSearch({ values, onSearch }: CatalogSearchProps) {
-  const { register, handleSubmit, formState: { errors } } = useForm<SearchValues>({
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+  } = useForm<SearchValues>({
     resolver: zodResolver(schema),
     values,
   })
@@ -51,8 +59,15 @@ export function CatalogSearch({ values, onSearch }: CatalogSearchProps) {
               <span aria-hidden="true">₽</span>
             </span>
           </label>
-          <button type="submit" className="button"><Search />{ru.search.submit}</button>
-          {errors.budget && <p id="budget-error" role="alert">{errors.budget.message}</p>}
+          <button type="submit" className="button">
+            <Search />
+            {ru.search.submit}
+          </button>
+          {errors.budget && (
+            <p id="budget-error" role="alert">
+              {errors.budget.message}
+            </p>
+          )}
         </form>
       </div>
     </section>
