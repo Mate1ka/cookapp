@@ -307,19 +307,40 @@ cookapp/
 └── README.md
 ```
 
-Каталоги кода появятся по мере разработки. Зависимости, сборка и тесты каждой части изолированы в своей папке; общие конфигурации и сценарии CI находятся в корне репозитория.
-
-Рекомендуемое направление:
+Каркас backend уже находится в [`backend/`](backend/). Остальные каталоги появятся по мере разработки. Зависимости, сборка и тесты каждой части изолированы в своей папке. Общие конфигурации и сценарии CI размещаем в корне репозитория.
 
 ### Backend
 
-- **C# и ASP.NET Core Web API** на актуальной LTS-версии .NET;
+- **C# и ASP.NET Core Web API** на .NET 10 LTS;
 - модульный монолит без микросервисов: API, прикладной слой, доменные правила, инфраструктура;
 - **REST/JSON API** с версией в пути (`/api/v1`) и спецификацией OpenAPI;
 - **EF Core + PostgreSQL** (провайдер Npgsql) и миграции;
 - строгая серверная валидация входных данных, единый формат ошибок;
 - аутентификация по access- и refresh-токенам; хеширование паролей встроенными средствами ASP.NET Core;
 - расчёт стоимости и правила поиска находятся на сервере и покрыты тестами.
+
+#### Структура и запуск каркаса
+
+В [решении CookApp](backend/CookApp.slnx) четыре проекта в `backend/src/`. У `Domain` нет зависимостей от других проектов. `Application` зависит от `Domain`, а `Infrastructure` — от обоих слоёв. `Api` ссылается на `Application` и `Infrastructure`.
+
+Два проекта xUnit находятся в `backend/tests/`. `CookApp.UnitTests` проверяет зависимости внутренних слоёв, а `CookApp.IntegrationTests` запускает API через `WebApplicationFactory` и проверяет JSON-ответ и перенаправление на HTTPS.
+
+Для каркаса нужен .NET 10 SDK. PostgreSQL пока не требуется. Команды сборки, тестирования и запуска выполняются из корня репозитория.
+
+```sh
+dotnet build backend/CookApp.slnx
+dotnet test backend/CookApp.slnx --no-build
+dotnet run --project backend/src/CookApp.Api --no-build
+```
+
+Откройте [https://localhost:7080/](https://localhost:7080/). Ожидается ответ `200 OK` с JSON `{"name":"CookApp.Api"}`. Запросы к `http://localhost:5080/` перенаправляются на HTTPS. Если браузер не доверяет локальному сертификату ASP.NET Core, выполните `dotnet dev-certs https --trust` и подтвердите доверие сертификату разработки.
+
+Если среда запрещает VSTest доступ к родительскому процессу, после сборки запустите оба проекта xUnit напрямую.
+
+```sh
+dotnet run --project backend/tests/CookApp.UnitTests --no-build
+dotnet run --project backend/tests/CookApp.IntegrationTests --no-build
+```
 
 ### База данных
 

@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/CookApp.Api/CookApp.Api.csproj" />
+    <Project Path="src/CookApp.Application/CookApp.Application.csproj" />
+    <Project Path="src/CookApp.Domain/CookApp.Domain.csproj" />
+    <Project Path="src/CookApp.Infrastructure/CookApp.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/CookApp.IntegrationTests/CookApp.IntegrationTests.csproj" />
+    <Project Path="tests/CookApp.UnitTests/CookApp.UnitTests.csproj" />
+  </Folder>
+</Solution>
