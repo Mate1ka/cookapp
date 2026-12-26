@@ -323,9 +323,9 @@ cookapp/
 
 В [решении CookApp](backend/CookApp.slnx) четыре проекта в `backend/src/`. У `Domain` нет зависимостей от других проектов. `Application` зависит от `Domain`, а `Infrastructure` — от обоих слоёв. `Api` ссылается на `Application` и `Infrastructure`.
 
-Два проекта xUnit находятся в `backend/tests/`. `CookApp.UnitTests` проверяет зависимости внутренних слоёв, а `CookApp.IntegrationTests` запускает API через `WebApplicationFactory` и проверяет JSON-ответ и перенаправление на HTTPS.
+В `backend/tests/` находятся два проекта xUnit. `CookApp.UnitTests` проверяет зависимости внутренних слоёв. `CookApp.IntegrationTests` запускает API через `WebApplicationFactory` и проверяет маршруты, HTTPS, OpenAPI, CORS, ответы с ошибками и доступность PostgreSQL.
 
-Для каркаса нужен .NET 10 SDK. Корневой маршрут работает без базы. Тест с запросом к PostgreSQL выполняется, если в окружении задана [строка подключения](#локальный-postgresql). Команды сборки, тестирования и запуска выполняются из корня репозитория.
+Для каркаса нужен .NET 10 SDK. API запускается и без базы. Тесты с реальным PostgreSQL выполняются, если в окружении задана [строка подключения](#локальный-postgresql). Команды сборки, тестирования и запуска выполняются из корня репозитория.
 
 ```sh
 dotnet build backend/CookApp.slnx
@@ -333,7 +333,7 @@ dotnet test backend/CookApp.slnx --no-build
 dotnet run --project backend/src/CookApp.Api --no-build
 ```
 
-Откройте [https://localhost:7080/](https://localhost:7080/). Ожидается ответ `200 OK` с JSON `{"name":"CookApp.Api"}`. Запросы к `http://localhost:5080/` перенаправляются на HTTPS. Если браузер не доверяет локальному сертификату ASP.NET Core, выполните `dotnet dev-certs https --trust` и подтвердите доверие сертификату разработки.
+Откройте [https://localhost:7080/api/v1](https://localhost:7080/api/v1). Ожидается ответ `200 OK` с JSON `{"name":"CookApp.Api"}`. Запросы к `http://localhost:5080/api/v1` перенаправляются на HTTPS. Если браузер не доверяет локальному сертификату ASP.NET Core, выполните `dotnet dev-certs https --trust` и подтвердите доверие сертификату разработки.
 
 Если среда запрещает VSTest доступ к родительскому процессу, после сборки запустите оба проекта xUnit напрямую.
 
@@ -341,6 +341,19 @@ dotnet run --project backend/src/CookApp.Api --no-build
 dotnet run --project backend/tests/CookApp.UnitTests --no-build
 dotnet run --project backend/tests/CookApp.IntegrationTests --no-build
 ```
+
+#### Контракт API и проверка готовности
+
+Контроллеры с `[ApiController]` задают относительные маршруты. Общий префикс `/api/v1` добавляется автоматически и отражается в [спецификации OpenAPI](https://localhost:7080/openapi/v1.json). Служебные маршруты доступны отдельно.
+
+| Запрос | Что проверяет | Ответ |
+|---|---|---|
+| [GET /health/live](https://localhost:7080/health/live) | API принимает запросы | `200 Healthy` даже без базы |
+| [GET /health/ready](https://localhost:7080/health/ready) | API выполняет `SELECT 1` от имени приложения с тайм-аутом 3 секунды | `200 Healthy` при успехе, `503` при сбое или отсутствии строки подключения |
+
+Ошибки возвращаются в формате `ProblemDetails` с типом содержимого `application/problem+json`. При ошибках привязки данных или проверки модели клиент получает HTTP 400 и словарь `errors` со списками сообщений по полям. Значение `requestId` в теле ошибки совпадает с заголовком `X-Request-Id` и полем `RequestId` в JSON-логе запроса. В лог попадают метод, шаблон маршрута, статус, длительность и тип исключения. Тело запроса, параметры URL, заголовки и текст исключения не записываются.
+
+В [настройках разработки](backend/src/CookApp.Api/appsettings.Development.json) CORS разрешён для `http://localhost:5173`. В остальных окружениях без явной настройки доступ с другого источника закрыт. Чтобы указать адреса frontend, перед запуском API задайте `$env:Cors__AllowedOrigins__0 = "https://app.example.org"` в PowerShell. Для дополнительных адресов используйте индексы `__1`, `__2` и далее. Указывайте схему, домен и при необходимости порт без пути и завершающего слеша.
 
 ### База данных
 
