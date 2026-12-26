@@ -1,0 +1,41 @@
+:root {
+  color-scheme: dark;
+  background: #19211c;
+  color: #fff3da;
+  font-family: system-ui, sans-serif;
+}
+
+body {
+  margin: 0;
+}
+
+main {
+  box-sizing: border-box;
+  min-height: 100svh;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  padding: 2rem 1.5rem;
+  text-align: center;
+  text-wrap: balance;
+  background: radial-gradient(ellipse at 50% 40%, #2b382c, transparent 65%);
+}
+
+main img {
+  width: min(18rem, 70vw);
+  height: auto;
+}
+
+h1 {
+  margin: 1.5rem 0 0;
+  font: normal clamp(2.6rem, 6vw, 4.5rem) / 1.06 Georgia, serif;
+  letter-spacing: -0.035em;
+}
+
+p {
+  margin: 1.25rem 0 0;
+  max-width: 40ch;
+  color: #c4cbbd;
+  font-size: clamp(1rem, 2vw, 1.2rem);
+  line-height: 1.55;
+}
