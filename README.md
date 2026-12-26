@@ -307,7 +307,7 @@ cookapp/
 └── README.md
 ```
 
-Каркасы [backend](backend/) и [frontend](frontend/) уже созданы. Остальные каталоги появятся по мере разработки. Зависимости, сборка и тесты каждой части изолированы в своей папке. Общие конфигурации и сценарии CI размещаем в корне репозитория.
+Каркасы [backend](backend/) и [frontend](frontend/) уже созданы. Конфигурация локальной базы находится в [infra](infra/). Зависимости, сборка и тесты каждой части изолированы в своей папке. Общие конфигурации и сценарии CI размещаем в корне репозитория.
 
 ### Backend
 
@@ -325,7 +325,7 @@ cookapp/
 
 Два проекта xUnit находятся в `backend/tests/`. `CookApp.UnitTests` проверяет зависимости внутренних слоёв, а `CookApp.IntegrationTests` запускает API через `WebApplicationFactory` и проверяет JSON-ответ и перенаправление на HTTPS.
 
-Для каркаса нужен .NET 10 SDK. PostgreSQL пока не требуется. Команды сборки, тестирования и запуска выполняются из корня репозитория.
+Для каркаса нужен .NET 10 SDK. Корневой маршрут работает без базы. Тест с запросом к PostgreSQL выполняется, если в окружении задана [строка подключения](#локальный-postgresql). Команды сборки, тестирования и запуска выполняются из корня репозитория.
 
 ```sh
 dotnet build backend/CookApp.slnx
@@ -350,6 +350,39 @@ dotnet run --project backend/tests/CookApp.IntegrationTests --no-build
 - для MVP достаточно одного экземпляра PostgreSQL; при росте нагрузки добавляются пул соединений, реплики для чтения и мониторинг медленных запросов;
 - схема изменяется только миграциями EF Core; перед применением миграций в рабочей среде делается резервная копия;
 - настроить регулярное резервное копирование (желательно с восстановлением на момент времени, PITR) и проверять восстановление из копии.
+
+#### Локальный PostgreSQL
+
+Нужны Docker с поддержкой Linux-контейнеров и Docker Compose. Выполняйте команды в PowerShell из корня проекта.
+
+1. Если файла `.env` ещё нет, скопируйте [шаблон](.env.example) командой `Copy-Item .env.example .env`. Впишите два разных случайных пароля из латинских букв и цифр без кавычек. `POSTGRES_PASSWORD` нужен администратору, `COOKAPP_PASSWORD` — приложению. Если порт 5432 занят, измените `POSTGRES_PORT`. Файл `.env` исключён из Git.
+2. Запустите [PostgreSQL 18](infra/docker-compose.yml) и дождитесь готовности.
+
+   ```powershell
+   docker compose --env-file .env -f infra/docker-compose.yml up -d --wait
+   docker compose --env-file .env -f infra/docker-compose.yml ps
+   ```
+
+   Статус `healthy` означает, что роль `cookapp` подключилась к базе `cookapp` по TCP и выполнила `SELECT 1`. С компьютера разработчика порт доступен только на `127.0.0.1`.
+
+3. Передайте строку подключения в окружение текущего PowerShell. При открытии нового терминала повторите этот шаг. ASP.NET Core читает `ConnectionStrings__CookApp` из окружения и не загружает `.env` самостоятельно.
+
+   ```powershell
+   $db = Get-Content -Raw .env | ConvertFrom-StringData
+   $env:ConnectionStrings__CookApp = "Host=127.0.0.1;Port=$($db.POSTGRES_PORT);Database=cookapp;Username=cookapp;Password=$($db.COOKAPP_PASSWORD)"
+   Remove-Variable db
+   ```
+
+4. В том же окне проверьте подключение и запустите API.
+
+   ```powershell
+   dotnet run --project backend/tests/CookApp.IntegrationTests
+   dotnet run --project backend/src/CookApp.Api
+   ```
+
+Для остановки используйте `docker compose --env-file .env -f infra/docker-compose.yml down`. Данные сохраняются в именованном томе `cookapp_postgres-data`. Параметр `-v` удалит том вместе с данными.
+
+[Скрипт инициализации](infra/postgres/init.sql) выполняется только на пустом томе. Он создаёт роль приложения без прав суперпользователя с возможностью создавать объекты в схеме `public` для локальных миграций. Изменение паролей в `.env` не меняет пароли в уже созданной базе. Таблицы и миграции появятся в BE-02.
 
 ### Frontend
 
