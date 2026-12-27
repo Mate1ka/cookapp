@@ -428,7 +428,9 @@ pnpm --dir frontend test:e2e
 
 В [решении CookApp](backend/CookApp.slnx) четыре проекта в `backend/src/`. У `Domain` нет зависимостей от других проектов. `Application` зависит от `Domain`, а `Infrastructure` — от обоих слоёв. `Api` ссылается на `Application` и `Infrastructure`.
 
-В `backend/tests/` находятся два проекта xUnit. `CookApp.UnitTests` проверяет зависимости внутренних слоёв. `CookApp.IntegrationTests` запускает API через `WebApplicationFactory` и проверяет маршруты, HTTPS, OpenAPI, CORS, ответы с ошибками и доступность PostgreSQL.
+В `backend/tests/` находятся два проекта xUnit. `CookApp.UnitTests` проверяет зависимости внутренних слоёв и правила домена без подключения к БД. `CookApp.IntegrationTests` запускает API через `WebApplicationFactory` и проверяет маршруты, HTTPS, OpenAPI, CORS, ответы с ошибками и доступность PostgreSQL.
+
+В [CookApp.Domain.Entities](backend/src/CookApp.Domain/Entities/) рецепт создаётся личным. `Recipe.Update` проверяет все новые данные до замены состава и шагов. `Publish` требует одобрения всех продуктов, наличие цены не проверяется. Для каталога и [избранного](docs/be-01a-favorite.md) используйте `Recipe.IsPubliclyVisible` — это совместная проверка публикации и модерации. Снятие с публикации сохраняет ограничение модератора, а восстановление снимает только это ограничение. Для проверки правил запускайте `dotnet test backend/tests/CookApp.UnitTests`.
 
 Для каркаса нужен .NET 10 SDK. API запускается и без базы. Тесты с реальным PostgreSQL выполняются, если в окружении задана [строка подключения](#локальный-postgresql). Команды сборки, тестирования и запуска выполняются из корня репозитория.
 
