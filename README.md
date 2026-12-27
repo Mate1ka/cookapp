@@ -8,6 +8,75 @@
 >
 > Журнал принятых продуктовых и технических решений: [docs/decisions.md](docs/decisions.md).
 
+## Локальный запуск
+
+Установите .NET 10 SDK, Node.js 24.15 или новее в ветке 24 и pnpm 11.25.0. Запустите Docker с поддержкой Linux-контейнеров. Понадобится Docker Compose с флагом `--wait`. Откройте два окна PowerShell 7 в корне репозитория.
+
+### Локальный PostgreSQL
+
+В **первом окне** создайте `.env` из [шаблона](.env.example), если файла ещё нет.
+
+```powershell
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+```
+
+В новом файле задайте два разных случайных пароля из латинских букв и цифр без кавычек. `POSTGRES_PASSWORD` нужен администратору, `COOKAPP_PASSWORD` — приложению. Если порт 5432 занят, измените `POSTGRES_PORT`. Файл `.env` исключён из Git.
+
+Запустите [PostgreSQL 18](infra/docker-compose.yml) и дождитесь статуса `healthy`. Он означает, что роль `cookapp` подключилась к базе `cookapp` и выполнила `SELECT 1`.
+
+```powershell
+docker compose --env-file .env -f infra/docker-compose.yml up -d --wait
+docker compose --env-file .env -f infra/docker-compose.yml ps
+```
+
+Передайте строку подключения тестам и API. ASP.NET Core не загружает `.env` автоматически, поэтому в каждом новом окне для backend повторяйте этот блок.
+
+```powershell
+$db = Get-Content -Raw .env | ConvertFrom-StringData
+$env:ConnectionStrings__CookApp = "Host=127.0.0.1;Port=$($db.POSTGRES_PORT);Database=cookapp;Username=cookapp;Password=$($db.COOKAPP_PASSWORD)"
+Remove-Variable db
+```
+
+**Миграции пока пропустите.** На пустом томе [скрипт инициализации](infra/postgres/init.sql) создаёт роль приложения. В каркасе ещё нет `DbContext` и миграций EF Core. Команду `dotnet ef database update` добавим в сценарий вместе с первой миграцией в [BE-02](docs/implementation-plan.md#этап-2-backend-домен-база-данных-и-общие-сервисы).
+
+### Тесты и запуск API
+
+В **первом окне** соберите решение, выполните тесты и оставьте API запущенным. Если два теста PostgreSQL пропущены, проверьте, что задали строку подключения в этом окне. Если API сообщает об отсутствии сертификата HTTPS, выполните `dotnet dev-certs https` и повторите запуск.
+
+```powershell
+dotnet build backend/CookApp.slnx
+dotnet test backend/CookApp.slnx --no-build
+dotnet run --project backend/src/CookApp.Api --no-build
+```
+
+### Проверка готовности и запуск клиента
+
+Когда API начнёт слушать порт 7080, во **втором окне** проверьте подключение к базе. Параметр `-SkipCertificateCheck` здесь нужен только для запроса к локальному API с недоверенным сертификатом разработки.
+
+```powershell
+Invoke-RestMethod https://localhost:7080/health/ready -SkipCertificateCheck
+```
+
+Ожидается `Healthy` (HTTP 200). При HTTP 503 проверьте статус PostgreSQL и строку подключения в первом окне, затем перезапустите API. [Подробнее о проверках готовности](#контракт-api-и-проверка-готовности).
+
+В том же **втором окне** установите зависимости, запустите тесты и Vite.
+
+```powershell
+pnpm --dir frontend install --frozen-lockfile
+pnpm --dir frontend test
+pnpm --dir frontend dev --port 5173 --strictPort
+```
+
+Откройте [http://localhost:5173/](http://localhost:5173/). На странице «Что приготовить?» появятся шесть рецептов. Каталог пока читает демонстрационные данные, поэтому доступ к базе проверяйте через `/health/ready`. Отдельно можно выполнить [браузерный тест Playwright](#браузерный-тест-и-ci) и [проверки качества](#проверки-качества).
+
+Для остановки API и Vite нажмите `Ctrl+C` в обоих окнах. Затем остановите PostgreSQL в любом из них.
+
+```powershell
+docker compose --env-file .env -f infra/docker-compose.yml down
+```
+
+Данные сохранятся в томе `cookapp_postgres-data`. При следующем запуске используйте тот же `.env`. Изменение паролей в файле не меняет пароли в уже созданной базе.
+
 ## 1. Идея
 
 «Общая база рецептов» — веб-приложение, в котором пользователи ведут личную кулинарную книгу, делятся рецептами с другими и подбирают блюда под доступный бюджет и желаемые продукты.
@@ -400,38 +469,7 @@ dotnet run --project backend/tests/CookApp.IntegrationTests --no-build
 - схема изменяется только миграциями EF Core; перед применением миграций в рабочей среде делается резервная копия;
 - настроить регулярное резервное копирование (желательно с восстановлением на момент времени, PITR) и проверять восстановление из копии.
 
-#### Локальный PostgreSQL
-
-Нужны Docker с поддержкой Linux-контейнеров и Docker Compose. Выполняйте команды в PowerShell из корня проекта.
-
-1. Если файла `.env` ещё нет, скопируйте [шаблон](.env.example) командой `Copy-Item .env.example .env`. Впишите два разных случайных пароля из латинских букв и цифр без кавычек. `POSTGRES_PASSWORD` нужен администратору, `COOKAPP_PASSWORD` — приложению. Если порт 5432 занят, измените `POSTGRES_PORT`. Файл `.env` исключён из Git.
-2. Запустите [PostgreSQL 18](infra/docker-compose.yml) и дождитесь готовности.
-
-   ```powershell
-   docker compose --env-file .env -f infra/docker-compose.yml up -d --wait
-   docker compose --env-file .env -f infra/docker-compose.yml ps
-   ```
-
-   Статус `healthy` означает, что роль `cookapp` подключилась к базе `cookapp` по TCP и выполнила `SELECT 1`. С компьютера разработчика порт доступен только на `127.0.0.1`.
-
-3. Передайте строку подключения в окружение текущего PowerShell. При открытии нового терминала повторите этот шаг. ASP.NET Core читает `ConnectionStrings__CookApp` из окружения и не загружает `.env` самостоятельно.
-
-   ```powershell
-   $db = Get-Content -Raw .env | ConvertFrom-StringData
-   $env:ConnectionStrings__CookApp = "Host=127.0.0.1;Port=$($db.POSTGRES_PORT);Database=cookapp;Username=cookapp;Password=$($db.COOKAPP_PASSWORD)"
-   Remove-Variable db
-   ```
-
-4. В том же окне проверьте подключение и запустите API.
-
-   ```powershell
-   dotnet run --project backend/tests/CookApp.IntegrationTests
-   dotnet run --project backend/src/CookApp.Api
-   ```
-
-Для остановки используйте `docker compose --env-file .env -f infra/docker-compose.yml down`. Данные сохраняются в именованном томе `cookapp_postgres-data`. Параметр `-v` удалит том вместе с данными.
-
-[Скрипт инициализации](infra/postgres/init.sql) выполняется только на пустом томе. Он создаёт роль приложения без прав суперпользователя с возможностью создавать объекты в схеме `public` для локальных миграций. Изменение паролей в `.env` не меняет пароли в уже созданной базе. Таблицы и миграции появятся в BE-02.
+Команды запуска и настройки подключения приведены в разделе [«Локальный PostgreSQL»](#локальный-postgresql). Порт доступен только на `127.0.0.1`. Роль приложения может создавать объекты в схеме `public` для локальных миграций и не имеет прав суперпользователя. Параметр `-v` у `docker compose down` удалит том вместе с данными.
 
 ### Frontend
 
