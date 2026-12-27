@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../CookApp.Domain/CookApp.Domain.csproj" />
+  </ItemGroup>
+</Project>

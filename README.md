@@ -8,6 +8,75 @@
 >
 > Журнал принятых продуктовых и технических решений: [docs/decisions.md](docs/decisions.md).
 
+## Локальный запуск
+
+Установите .NET 10 SDK, Node.js 24.15 или новее в ветке 24 и pnpm 11.25.0. Запустите Docker с поддержкой Linux-контейнеров. Понадобится Docker Compose с флагом `--wait`. Откройте два окна PowerShell 7 в корне репозитория.
+
+### Локальный PostgreSQL
+
+В **первом окне** создайте `.env` из [шаблона](.env.example), если файла ещё нет.
+
+```powershell
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+```
+
+В новом файле задайте два разных случайных пароля из латинских букв и цифр без кавычек. `POSTGRES_PASSWORD` нужен администратору, `COOKAPP_PASSWORD` — приложению. Если порт 5432 занят, измените `POSTGRES_PORT`. Файл `.env` исключён из Git.
+
+Запустите [PostgreSQL 18](infra/docker-compose.yml) и дождитесь статуса `healthy`. Он означает, что роль `cookapp` подключилась к базе `cookapp` и выполнила `SELECT 1`.
+
+```powershell
+docker compose --env-file .env -f infra/docker-compose.yml up -d --wait
+docker compose --env-file .env -f infra/docker-compose.yml ps
+```
+
+Передайте строку подключения тестам и API. ASP.NET Core не загружает `.env` автоматически, поэтому в каждом новом окне для backend повторяйте этот блок.
+
+```powershell
+$db = Get-Content -Raw .env | ConvertFrom-StringData
+$env:ConnectionStrings__CookApp = "Host=127.0.0.1;Port=$($db.POSTGRES_PORT);Database=cookapp;Username=cookapp;Password=$($db.COOKAPP_PASSWORD)"
+Remove-Variable db
+```
+
+**Миграции пока пропустите.** На пустом томе [скрипт инициализации](infra/postgres/init.sql) создаёт роль приложения. В каркасе ещё нет `DbContext` и миграций EF Core. Команду `dotnet ef database update` добавим в сценарий вместе с первой миграцией в [BE-02](docs/implementation-plan.md#этап-2-backend-домен-база-данных-и-общие-сервисы).
+
+### Тесты и запуск API
+
+В **первом окне** соберите решение, выполните тесты и оставьте API запущенным. Если два теста PostgreSQL пропущены, проверьте, что задали строку подключения в этом окне. Если API сообщает об отсутствии сертификата HTTPS, выполните `dotnet dev-certs https` и повторите запуск.
+
+```powershell
+dotnet build backend/CookApp.slnx
+dotnet test backend/CookApp.slnx --no-build
+dotnet run --project backend/src/CookApp.Api --no-build
+```
+
+### Проверка готовности и запуск клиента
+
+Когда API начнёт слушать порт 7080, во **втором окне** проверьте подключение к базе. Параметр `-SkipCertificateCheck` здесь нужен только для запроса к локальному API с недоверенным сертификатом разработки.
+
+```powershell
+Invoke-RestMethod https://localhost:7080/health/ready -SkipCertificateCheck
+```
+
+Ожидается `Healthy` (HTTP 200). При HTTP 503 проверьте статус PostgreSQL и строку подключения в первом окне, затем перезапустите API. [Подробнее о проверках готовности](#контракт-api-и-проверка-готовности).
+
+В том же **втором окне** установите зависимости, запустите тесты и Vite.
+
+```powershell
+pnpm --dir frontend install --frozen-lockfile
+pnpm --dir frontend test
+pnpm --dir frontend dev --port 5173 --strictPort
+```
+
+Откройте [http://localhost:5173/](http://localhost:5173/). На странице «Что приготовить?» появятся шесть рецептов. Каталог пока читает демонстрационные данные, поэтому доступ к базе проверяйте через `/health/ready`. Отдельно можно выполнить [браузерный тест Playwright](#браузерный-тест-и-ci) и [проверки качества](#проверки-качества).
+
+Для остановки API и Vite нажмите `Ctrl+C` в обоих окнах. Затем остановите PostgreSQL в любом из них.
+
+```powershell
+docker compose --env-file .env -f infra/docker-compose.yml down
+```
+
+Данные сохранятся в томе `cookapp_postgres-data`. При следующем запуске используйте тот же `.env`. Изменение паролей в файле не меняет пароли в уже созданной базе.
+
 ## 1. Идея
 
 «Общая база рецептов» — веб-приложение, в котором пользователи ведут личную кулинарную книгу, делятся рецептами с другими и подбирают блюда под доступный бюджет и желаемые продукты.
@@ -307,19 +376,89 @@ cookapp/
 └── README.md
 ```
 
-Каталоги кода появятся по мере разработки. Зависимости, сборка и тесты каждой части изолированы в своей папке; общие конфигурации и сценарии CI находятся в корне репозитория.
+Каркасы [backend](backend/) и [frontend](frontend/) уже созданы. Конфигурация локальной базы находится в [infra](infra/). Зависимости, сборка и тесты каждой части изолированы в своей папке. Общие конфигурации и сценарии CI размещаем в корне репозитория.
 
-Рекомендуемое направление:
+#### Проверки качества
+
+Выполняйте команды из корня репозитория. Нужны .NET 10 SDK и [Node.js с pnpm](#запуск-веб-клиента). Перед первой проверкой выполните `dotnet restore backend/CookApp.slnx` и `pnpm --dir frontend install --frozen-lockfile`. Для двух тестов с реальной базой [запустите PostgreSQL и задайте строку подключения](#локальный-postgresql).
+
+| Задача | Backend (C#) | Frontend (TypeScript и TSX) |
+|---|---|---|
+| `lint` | `dotnet build backend/CookApp.slnx -warnaserror` | `pnpm --dir frontend lint` |
+| `format:check` | `dotnet format backend/CookApp.slnx --verify-no-changes` | `pnpm --dir frontend format:check` |
+| `format` | `dotnet format backend/CookApp.slnx` | `pnpm --dir frontend format` |
+| `typecheck` | Компилятор проверяет типы при сборке | `pnpm --dir frontend typecheck` |
+| `test` | `dotnet test backend/CookApp.slnx` | `pnpm --dir frontend test` |
+| `build` | `dotnet build backend/CookApp.slnx` | `pnpm --dir frontend build` |
+
+`lint` завершится с ошибкой при предупреждениях [анализаторов .NET](backend/Directory.Build.props) или [Oxlint](frontend/.oxlintrc.json). Для проверки без изменения исходников используйте `format:check`. Команда `format` применит исправления через `dotnet format` или [Oxfmt](frontend/.oxfmtrc.json).
+
+[EditorConfig](.editorconfig) задаёт UTF-8, переводы строк LF и отступы пробелами (четыре в C#, два в TypeScript). [Атрибуты Git](.gitattributes) сохраняют LF при извлечении текстовых файлов на всех платформах.
+
+#### Браузерный тест и CI
+
+[Smoke-тест Playwright](frontend/e2e/catalog.spec.ts) открывает демонстрационный каталог в Chromium, ограничивает бюджет до 140 ₽ и переходит к рецепту. После перезагрузки страницы он проверяет сумму покупки и возвращается к отфильтрованному списку. API и база для этого сценария не нужны.
+
+После установки зависимостей выполните из корня репозитория
+
+```sh
+pnpm --dir frontend exec playwright install --only-shell chromium
+pnpm --dir frontend build
+pnpm --dir frontend test:e2e
+```
+
+Первую команду повторяйте при обновлении Playwright. На Linux для установки системных зависимостей добавьте `--with-deps` после `install`. Перед тестом пересоберите изменённый клиент. [Playwright](frontend/playwright.config.ts) сам запускает и останавливает Vite Preview для `frontend/dist`. Порт `127.0.0.1:4173` должен быть свободен.
+
+[GitHub Actions](.github/workflows/ci.yml) при каждом push и pull request запускает две параллельные проверки на Ubuntu.
+
+- **Backend** кеширует пакеты NuGet, проверяет форматирование, собирает Release с анализаторами и запускает xUnit. Docker Compose поднимает отдельную PostgreSQL 18 с одноразовыми паролями и ждёт готовности роли `cookapp`. При `CI=true` отсутствие `ConnectionStrings__CookApp` приводит к ошибке двух тестов базы. Локально без этой переменной подключения они пропускаются.
+- **Frontend** кеширует хранилище pnpm, устанавливает зависимости из lock-файла, запускает Oxfmt, Oxlint и Vitest с Testing Library. Команда `pnpm build` проверяет типы и собирает клиент для теста Playwright.
 
 ### Backend
 
-- **C# и ASP.NET Core Web API** на актуальной LTS-версии .NET;
+- **C# и ASP.NET Core Web API** на .NET 10 LTS;
 - модульный монолит без микросервисов: API, прикладной слой, доменные правила, инфраструктура;
 - **REST/JSON API** с версией в пути (`/api/v1`) и спецификацией OpenAPI;
 - **EF Core + PostgreSQL** (провайдер Npgsql) и миграции;
 - строгая серверная валидация входных данных, единый формат ошибок;
 - аутентификация по access- и refresh-токенам; хеширование паролей встроенными средствами ASP.NET Core;
 - расчёт стоимости и правила поиска находятся на сервере и покрыты тестами.
+
+#### Структура и запуск каркаса
+
+В [решении CookApp](backend/CookApp.slnx) четыре проекта в `backend/src/`. У `Domain` нет зависимостей от других проектов. `Application` зависит от `Domain`, а `Infrastructure` — от обоих слоёв. `Api` ссылается на `Application` и `Infrastructure`.
+
+В `backend/tests/` находятся два проекта xUnit. `CookApp.UnitTests` проверяет зависимости внутренних слоёв. `CookApp.IntegrationTests` запускает API через `WebApplicationFactory` и проверяет маршруты, HTTPS, OpenAPI, CORS, ответы с ошибками и доступность PostgreSQL.
+
+Для каркаса нужен .NET 10 SDK. API запускается и без базы. Тесты с реальным PostgreSQL выполняются, если в окружении задана [строка подключения](#локальный-postgresql). Команды сборки, тестирования и запуска выполняются из корня репозитория.
+
+```sh
+dotnet build backend/CookApp.slnx
+dotnet test backend/CookApp.slnx --no-build
+dotnet run --project backend/src/CookApp.Api --no-build
+```
+
+Откройте [https://localhost:7080/api/v1](https://localhost:7080/api/v1). Ожидается ответ `200 OK` с JSON `{"name":"CookApp.Api"}`. Запросы к `http://localhost:5080/api/v1` перенаправляются на HTTPS. Если браузер не доверяет локальному сертификату ASP.NET Core, выполните `dotnet dev-certs https --trust` и подтвердите доверие сертификату разработки.
+
+Если среда запрещает VSTest доступ к родительскому процессу, после сборки запустите оба проекта xUnit напрямую.
+
+```sh
+dotnet run --project backend/tests/CookApp.UnitTests --no-build
+dotnet run --project backend/tests/CookApp.IntegrationTests --no-build
+```
+
+#### Контракт API и проверка готовности
+
+Контроллеры с `[ApiController]` задают относительные маршруты. Общий префикс `/api/v1` добавляется автоматически и отражается в [спецификации OpenAPI](https://localhost:7080/openapi/v1.json). Служебные маршруты доступны отдельно.
+
+| Запрос | Что проверяет | Ответ |
+|---|---|---|
+| [GET /health/live](https://localhost:7080/health/live) | API принимает запросы | `200 Healthy` даже без базы |
+| [GET /health/ready](https://localhost:7080/health/ready) | API выполняет `SELECT 1` от имени приложения с тайм-аутом 3 секунды | `200 Healthy` при успехе, `503` при сбое или отсутствии строки подключения |
+
+Ошибки возвращаются в формате `ProblemDetails` с типом содержимого `application/problem+json`. При ошибках привязки данных или проверки модели клиент получает HTTP 400 и словарь `errors` со списками сообщений по полям. Значение `requestId` в теле ошибки совпадает с заголовком `X-Request-Id` и полем `RequestId` в JSON-логе запроса. В лог попадают метод, шаблон маршрута, статус, длительность и тип исключения. Тело запроса, параметры URL, заголовки и текст исключения не записываются.
+
+В [настройках разработки](backend/src/CookApp.Api/appsettings.Development.json) CORS разрешён для `http://localhost:5173`. В остальных окружениях без явной настройки доступ с другого источника закрыт. Чтобы указать адреса frontend, перед запуском API задайте `$env:Cors__AllowedOrigins__0 = "https://app.example.org"` в PowerShell. Для дополнительных адресов используйте индексы `__1`, `__2` и далее. Указывайте схему, домен и при необходимости порт без пути и завершающего слеша.
 
 ### База данных
 
@@ -330,14 +469,34 @@ cookapp/
 - схема изменяется только миграциями EF Core; перед применением миграций в рабочей среде делается резервная копия;
 - настроить регулярное резервное копирование (желательно с восстановлением на момент времени, PITR) и проверять восстановление из копии.
 
+Команды запуска и настройки подключения приведены в разделе [«Локальный PostgreSQL»](#локальный-postgresql). Порт доступен только на `127.0.0.1`. Роль приложения может создавать объекты в схеме `public` для локальных миграций и не имеет прав суперпользователя. Параметр `-v` у `docker compose down` удалит том вместе с данными.
+
 ### Frontend
 
-- рекомендуемый стек: **TypeScript, React, Vite**; альтернативы — другой SPA-фреймворк или серверный рендеринг, если появятся требования к SEO;
+- **React, TypeScript в строгом режиме и Vite**;
 - адаптивная вёрстка, понятные пустые состояния и сообщения об ошибках;
 - клиентский слой API генерируется из OpenAPI или типизируется по нему;
 - сервер — источник истины; клиент не рассчитывает бюджет и не хранит бизнес-правила;
 - access-токен хранится в памяти, refresh-токен веб-клиента — в `HttpOnly`, `Secure` и `SameSite` cookie;
 - интерфейс на русском языке с самого начала, тексты вынесены для будущей локализации.
+
+#### Запуск веб-клиента
+
+Каркас работает без API и PostgreSQL. Для разработки рекомендуем Node.js 24.15 или новее в ветке 24 и pnpm 11.25.0. Допустимые версии Node.js указаны в [`package.json`](frontend/package.json). Из корня репозитория перейдите в каталог веб-клиента, установите зависимости по [lock-файлу](frontend/pnpm-lock.yaml) и запустите Vite.
+
+```sh
+cd frontend
+pnpm install --frozen-lockfile
+pnpm dev
+```
+
+Откройте адрес из вывода Vite (обычно [http://localhost:5173/](http://localhost:5173/)). На странице «Что приготовить?» можно выбрать блюдо из шести примеров, проверить фильтр по названию, продукту и бюджету, открыть рецепт и вернуться к подборке. Для проверки границы бюджета введите 140 ₽ и затем 139 ₽. В первом случае останется тыквенный крем-суп, во втором появится пустой результат.
+
+Каталог читает [демонстрационные данные](frontend/public/demo/recipes.json). Все суммы условные, указание Казани, Росстата и периода показывает будущий формат подписи. Иллюстрации сгенерированы для прототипа. Реальные цены, серверный подбор и расчёт фасовок появятся на следующих этапах. «Мои рецепты», «Избранное» и вход пока показывают описание раздела.
+
+React Router отвечает за переходы и страницу 404. TanStack Query загружает каталог и позволяет повторить запрос при ошибке. React Hook Form и Zod проверяют форму, Zod также проверяет формат ответа. Общие состояния страниц и обработчик ошибок отрисовки находятся в [src/ui](frontend/src/ui/). Используем стандартные элементы HTML и [CSS с переменными тёмной темы](frontend/src/index.css). Шрифты Lora и Manrope и иконки Lucide входят в сборку.
+
+[Команды проверки и сборки](#проверки-качества) приведены для корня репозитория. В каталоге `frontend/` опустите `--dir frontend`. Команда `pnpm build` проверяет типы и собирает приложение в `dist/`. Для локального просмотра сборки выполните `pnpm preview`.
 
 ### Мобильное приложение в перспективе
 

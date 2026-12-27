@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 210">
+  <ellipse cx="149" cy="189" rx="112" ry="9" fill="#121912" opacity=".6"/>
+  <!-- Herbs -->
+  <g fill="#92b275">
+    <path d="M66 142Q23 143 14 104Q54 104 66 142M59 119Q26 102 37 66Q66 87 59 119"/>
+    <path d="M232 162Q251 116 289 121Q281 157 232 162M239 134Q226 82 269 65Q271 113 239 134"/>
+  </g>
+  <g fill="none" stroke="#416346" stroke-width="3" stroke-linecap="round">
+    <path d="M31 117L78 155M46 87L69 140M253 93L225 161M271 134L222 167"/>
+  </g>
+  <!-- Steam and sparks -->
+  <g fill="none" stroke="#fae8c1" stroke-width="5" stroke-linecap="round">
+    <path d="M163 46C144 32 177 25 162 9M184 40C176 32 194 24 187 15M142 49C131 43 146 35 140 27"/>
+  </g>
+  <path fill="#f3bf67" d="M84 34Q85 48 97 49Q85 51 84 64Q82 51 70 49Q82 48 84 34M229 32Q230 42 240 44Q230 45 229 56Q227 45 218 44Q227 42 229 32M29 166L34 174L29 181L24 174Z"/>
+  <circle cx="207" cy="15" r="3" fill="#ef8554"/>
+  <circle cx="64" cy="73" r="3" fill="#ef8554"/>
+  <circle cx="262" cy="174" r="4" fill="#ef8554"/>
+  <!-- Enamel pot -->
+  <path d="M68 117H43Q36 118 42 126L69 139M232 117H257Q264 118 258 126L231 139" fill="none" stroke="#fa915b" stroke-width="10" stroke-linejoin="round"/>
+  <path fill="#bc472f" d="M60 106H240L232 163Q228 190 195 191H106Q72 190 68 163Z"/>
+  <path fill="#e96b42" d="M60 106H219L214 158Q211 182 181 183H92Q72 180 68 159Z"/>
+  <path fill="#ffb170" d="M59 99H241A7 7 0 0 1 241 113H59A7 7 0 0 1 59 99"/>
+  <rect x="61" y="101" width="178" height="6" rx="3" fill="#622e21"/>
+  <path fill="#ffcc87" d="M119 107Q151 91 172 101Q202 88 230 107Z"/>
+  <g fill="#ffe5ae">
+    <path d="M150 161Q132 145 150 130Q168 145 150 161M140 161Q115 164 112 143Q135 142 140 161M160 161Q185 164 188 143Q165 142 160 161"/>
+    <circle cx="99" cy="150" r="3.5"/>
+    <circle cx="201" cy="150" r="3.5"/>
+  </g>
+  <!-- Lid -->
+  <g transform="rotate(-8 58 99)">
+    <rect x="133" y="52" width="34" height="19" rx="9" fill="#ffbd72"/>
+    <path fill="#df5937" d="M62 98Q82 64 150 64T238 98Z"/>
+    <path fill="#f88751" d="M62 98Q82 64 150 64Q194 65 204 98Z"/>
+    <path d="M99 81Q116 74 130 74" fill="none" stroke="#ffca8a" stroke-width="5" stroke-linecap="round"/>
+    <rect x="51" y="92" width="198" height="11" rx="5.5" fill="#ffa368"/>
+  </g>
+</svg>
