@@ -9,7 +9,8 @@ namespace CookApp.IntegrationTests;
 
 public class PostgresTests(WebApplicationFactory<Program> factory) : IClassFixture<WebApplicationFactory<Program>>
 {
-    public static bool IsConfigured =>
+    public static bool ShouldTestPostgres =>
+        Environment.GetEnvironmentVariable("CI") == "true" ||
         !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("ConnectionStrings__CookApp"));
 
     [Fact]
@@ -38,7 +39,7 @@ public class PostgresTests(WebApplicationFactory<Program> factory) : IClassFixtu
         Assert.Contains("ConnectionStrings__CookApp", error.Message);
     }
 
-    [Fact(Skip = "Set ConnectionStrings__CookApp to test PostgreSQL.", SkipUnless = nameof(IsConfigured))]
+    [Fact(Skip = "Set ConnectionStrings__CookApp to test PostgreSQL.", SkipUnless = nameof(ShouldTestPostgres))]
     public async Task ApiCanQueryPostgres()
     {
         var source = factory.Services.GetRequiredService<NpgsqlDataSource>();
@@ -69,7 +70,7 @@ public class PostgresTests(WebApplicationFactory<Program> factory) : IClassFixtu
         Assert.DoesNotContain("private-password", problem.GetRawText());
     }
 
-    [Fact(Skip = "Set ConnectionStrings__CookApp to test PostgreSQL.", SkipUnless = nameof(IsConfigured))]
+    [Fact(Skip = "Set ConnectionStrings__CookApp to test PostgreSQL.", SkipUnless = nameof(ShouldTestPostgres))]
     public async Task ReadyWhenPostgresIsReachable()
     {
         using var client = factory.CreateClient(new() { BaseAddress = new Uri("https://localhost") });

@@ -64,8 +64,8 @@
   В [API](../backend/src/CookApp.Api/Program.cs) настроены префикс `/api/v1`, OpenAPI, CORS по списку адресов frontend, `ProblemDetails` с ошибками валидации и структурированные JSON-логи с идентификатором запроса. [Интеграционные тесты](../backend/tests/CookApp.IntegrationTests/) проверяют контракт, `/health/live` без базы и `/health/ready` с доступным и недоступным PostgreSQL. [Настройка и проверка](../README.md#контракт-api-и-проверка-готовности).
 - [x] **INF-06. Настроить инструменты качества.**
   В [`.editorconfig`](../.editorconfig) и [`.gitattributes`](../.gitattributes) закреплены переводы строк LF. Для C# настроены анализаторы .NET 10 и `dotnet format`, для TypeScript и TSX — Oxlint и Oxfmt. В README собраны [команды проверки, форматирования, тестирования и сборки](../README.md#проверки-качества).
-- [ ] **INF-07. Создать тестовую инфраструктуру и CI.**
-  Для backend: xUnit, `WebApplicationFactory`, Testcontainers для PostgreSQL или отдельный сервис PostgreSQL в CI. Для frontend: Vitest + Testing Library, Playwright и один smoke-тест. В CI запускать сборку, линтеры, проверку типов и тесты backend/frontend с PostgreSQL; включить кеширование зависимостей.
+- [x] **INF-07. Создать тестовую инфраструктуру и CI.**
+  В [GitHub Actions](../.github/workflows/ci.yml) настроены сборка, проверка типов, форматирования и линтеров, тесты и кеширование NuGet и pnpm. Интеграционные тесты xUnit с `WebApplicationFactory` в CI используют отдельный PostgreSQL 18 из Docker Compose. Проверки Vitest и Testing Library дополнены [smoke-тестом Playwright](../frontend/e2e/catalog.spec.ts) для собранного каталога. [Команды запуска](../README.md#браузерный-тест-и-ci).
 - [ ] **INF-08. Описать локальный запуск.**
   Дополнить README командами: скопировать `.env.example`, поднять PostgreSQL, применить миграции, запустить API и frontend, выполнить тесты. Проверить сценарий на чистом окружении.
 

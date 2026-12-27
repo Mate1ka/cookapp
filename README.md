@@ -326,6 +326,25 @@ cookapp/
 
 [EditorConfig](.editorconfig) задаёт UTF-8, переводы строк LF и отступы пробелами (четыре в C#, два в TypeScript). [Атрибуты Git](.gitattributes) сохраняют LF при извлечении текстовых файлов на всех платформах.
 
+#### Браузерный тест и CI
+
+[Smoke-тест Playwright](frontend/e2e/catalog.spec.ts) открывает демонстрационный каталог в Chromium, ограничивает бюджет до 140 ₽ и переходит к рецепту. После перезагрузки страницы он проверяет сумму покупки и возвращается к отфильтрованному списку. API и база для этого сценария не нужны.
+
+После установки зависимостей выполните из корня репозитория
+
+```sh
+pnpm --dir frontend exec playwright install --only-shell chromium
+pnpm --dir frontend build
+pnpm --dir frontend test:e2e
+```
+
+Первую команду повторяйте при обновлении Playwright. На Linux для установки системных зависимостей добавьте `--with-deps` после `install`. Перед тестом пересоберите изменённый клиент. [Playwright](frontend/playwright.config.ts) сам запускает и останавливает Vite Preview для `frontend/dist`. Порт `127.0.0.1:4173` должен быть свободен.
+
+[GitHub Actions](.github/workflows/ci.yml) при каждом push и pull request запускает две параллельные проверки на Ubuntu.
+
+- **Backend** кеширует пакеты NuGet, проверяет форматирование, собирает Release с анализаторами и запускает xUnit. Docker Compose поднимает отдельную PostgreSQL 18 с одноразовыми паролями и ждёт готовности роли `cookapp`. При `CI=true` отсутствие `ConnectionStrings__CookApp` приводит к ошибке двух тестов базы. Локально без этой переменной подключения они пропускаются.
+- **Frontend** кеширует хранилище pnpm, устанавливает зависимости из lock-файла, запускает Oxfmt, Oxlint и Vitest с Testing Library. Команда `pnpm build` проверяет типы и собирает клиент для теста Playwright.
+
 ### Backend
 
 - **C# и ASP.NET Core Web API** на .NET 10 LTS;
