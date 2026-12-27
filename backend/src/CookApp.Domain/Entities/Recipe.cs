@@ -1,19 +1,29 @@
 namespace CookApp.Domain.Entities;
 
+/// <summary>Выбранный автором режим публикации рецепта.</summary>
 public enum RecipeVisibility
 {
+    /// <summary>Личный рецепт, доступный только автору.</summary>
     Private,
+
+    /// <summary>Автор опубликовал рецепт. Модератор может ограничить его видимость.</summary>
     Public
 }
 
+/// <summary>Ограничение видимости рецепта со стороны модератора.</summary>
 public enum ModerationStatus
 {
+    /// <summary>Модератор не ограничивает видимость рецепта.</summary>
     Visible,
+
+    /// <summary>Модератор скрыл рецепт и запретил его повторную публикацию до восстановления.</summary>
     Hidden
 }
 
+/// <summary>Рецепт с составом, шагами приготовления и правилами публикации.</summary>
 public sealed class Recipe
 {
+    /// <summary>Создаёт личный рецепт как минимум с одним ингредиентом и одним шагом.</summary>
     public Recipe(Guid authorId, string title, int servings, IEnumerable<(Product Product, decimal Quantity)> ingredients,
         IEnumerable<string> steps, string? description = null, int? cookingTimeMinutes = null)
     {
@@ -22,23 +32,50 @@ public sealed class Recipe
         CreatedAt = UpdatedAt;
     }
 
+    /// <summary>Идентификатор рецепта.</summary>
     public Guid Id { get; private set; } = Guid.NewGuid();
+
+    /// <summary>Идентификатор автора рецепта.</summary>
     public Guid AuthorId { get; private set; }
+
+    /// <summary>Название рецепта длиной до 200 символов.</summary>
     public string Title { get; private set; } = string.Empty;
+
+    /// <summary>Необязательное описание рецепта длиной до 2000 символов.</summary>
     public string? Description { get; private set; }
+
+    /// <summary>Исходное число порций, на которое рассчитаны количества ингредиентов, от 1 до 100.</summary>
     public int Servings { get; private set; }
+
+    /// <summary>Время приготовления в минутах от 1 до 1440 или <see langword="null"/>, если автор его не указал.</summary>
     public int? CookingTimeMinutes { get; private set; }
+
+    /// <summary>Путь к изображению обложки или <see langword="null"/>, если обложки нет.</summary>
     public string? CoverImagePath { get; private set; }
+
+    /// <summary>Режим публикации, выбранный автором независимо от решения модератора.</summary>
     public RecipeVisibility Visibility { get; private set; } = RecipeVisibility.Private;
+
+    /// <summary>Текущий статус модерации, который сохраняется при снятии рецепта с публикации.</summary>
     public ModerationStatus ModerationStatus { get; private set; } = ModerationStatus.Visible;
+
+    /// <summary>Дата и время создания рецепта в UTC.</summary>
     public DateTimeOffset CreatedAt { get; private set; }
+
+    /// <summary>Дата и время последнего изменения рецепта в UTC, включая публикацию и модерацию.</summary>
     public DateTimeOffset UpdatedAt { get; private set; }
+
+    /// <summary>Состав на исходное число порций. Один продукт может встречаться в нескольких строках.</summary>
     public IReadOnlyList<RecipeIngredient> Ingredients { get; private set; } = [];
+
+    /// <summary>Шаги приготовления в порядке выполнения.</summary>
     public IReadOnlyList<RecipeStep> Steps { get; private set; } = [];
 
+    /// <summary>Указывает, опубликован ли рецепт автором и доступен ли он всем с учётом модерации.</summary>
     public bool IsPubliclyVisible =>
         Visibility == RecipeVisibility.Public && ModerationStatus == ModerationStatus.Visible;
 
+    /// <summary>Заменяет основные сведения, состав и шаги только после успешной проверки всех данных.</summary>
     public void Update(string title, int servings, IEnumerable<(Product Product, decimal Quantity)> ingredients,
         IEnumerable<string> steps, string? description = null, int? cookingTimeMinutes = null)
     {
@@ -55,7 +92,6 @@ public sealed class Recipe
             throw new ArgumentException("Description exceeds 2000 characters.", nameof(description));
         }
 
-        // Validate the entire replacement before changing the saved recipe.
         var newIngredients = BuildIngredients(ingredients);
         ArgumentNullException.ThrowIfNull(steps);
         var newSteps = steps.Select((text, index) => new RecipeStep(Id, index + 1, text)).ToList();
@@ -73,12 +109,14 @@ public sealed class Recipe
         UpdatedAt = DateTimeOffset.UtcNow;
     }
 
+    /// <summary>Задаёт путь к обложке. Значение <see langword="null"/> удаляет привязку к изображению.</summary>
     public void SetCover(string? path)
     {
         CoverImagePath = path is null ? null : Guard.Required(path);
         UpdatedAt = DateTimeOffset.UtcNow;
     }
 
+    /// <summary>Публикует рецепт, если все продукты одобрены и модератор не скрыл рецепт.</summary>
     public void Publish()
     {
         if (ModerationStatus == ModerationStatus.Hidden)
@@ -95,12 +133,14 @@ public sealed class Recipe
         UpdatedAt = DateTimeOffset.UtcNow;
     }
 
+    /// <summary>Делает рецепт личным с сохранением ограничений модератора.</summary>
     public void Unpublish()
     {
         Visibility = RecipeVisibility.Private;
         UpdatedAt = DateTimeOffset.UtcNow;
     }
 
+    /// <summary>Скрывает опубликованный рецепт от всех, кроме автора.</summary>
     public void Hide()
     {
         if (Visibility != RecipeVisibility.Public)
@@ -112,6 +152,7 @@ public sealed class Recipe
         UpdatedAt = DateTimeOffset.UtcNow;
     }
 
+    /// <summary>Снимает ограничение модератора, сохраняя выбранный автором режим публикации.</summary>
     public void Restore()
     {
         if (ModerationStatus != ModerationStatus.Hidden)

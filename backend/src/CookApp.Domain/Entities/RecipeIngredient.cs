@@ -1,7 +1,9 @@
 namespace CookApp.Domain.Entities;
 
+/// <summary>Строка состава рецепта с количеством одного продукта.</summary>
 public sealed class RecipeIngredient
 {
+    /// <summary>Создаёт строку состава и проверяет диапазон и точность количества.</summary>
     internal RecipeIngredient(Guid recipeId, Product product, decimal quantity)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(quantity);
@@ -17,9 +19,18 @@ public sealed class RecipeIngredient
         Quantity = quantity;
     }
 
+    /// <summary>Идентификатор строки состава.</summary>
     public Guid Id { get; private set; } = Guid.NewGuid();
+
+    /// <summary>Идентификатор рецепта, в который входит продукт.</summary>
     public Guid RecipeId { get; private set; }
+
+    /// <summary>Идентификатор продукта в справочнике.</summary>
     public Guid ProductId { get; private set; }
+
+    /// <summary>Продукт, статус проверки которого учитывается при публикации рецепта.</summary>
     public Product Product { get; private set; }
+
+    /// <summary>Количество продукта в базовых единицах на все исходные порции с точностью до трёх знаков после запятой.</summary>
     public decimal Quantity { get; private set; }
 }

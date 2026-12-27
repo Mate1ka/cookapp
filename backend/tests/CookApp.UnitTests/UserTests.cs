@@ -28,6 +28,7 @@ public class UserTests
         Assert.True(user.IsBlocked);
         user.Unblock();
         Assert.False(user.IsBlocked);
+
     }
 
     [Fact]
