@@ -1,33 +1,34 @@
-using System;
-using System.Collections.Generic;
-using System.Text;
-
 namespace CookApp.Domain.Entities;
 
-/// <summary>
-/// Избранный рецепт
-/// </summary>
-public class Favorite
+/// <summary>Ссылка на рецепт в избранном пользователя.</summary>
+public sealed class Favorite
 {
-    public Favorite(Guid userId, Guid recipeId)
+    /// <summary>Добавляет в избранное чужой рецепт, доступный всем на момент добавления.</summary>
+    public Favorite(Guid userId, Recipe recipe, DateTimeOffset createdAt)
     {
-        UserId = userId;
-        RecipeId = recipeId;
-        CreatedAt = DateTimeOffset.UtcNow;
+        UserId = Guard.Id(userId);
+        ArgumentNullException.ThrowIfNull(recipe);
+
+        if (recipe.AuthorId == userId)
+        {
+            throw new InvalidOperationException("Cannot add your own recipe to favorites.");
+        }
+
+        if (!recipe.IsPubliclyVisible)
+        {
+            throw new InvalidOperationException("Only publicly visible recipes can be added to favorites.");
+        }
+
+        RecipeId = recipe.Id;
+        CreatedAt = createdAt.ToUniversalTime();
     }
 
-    /// <summary>
-    /// Идентификатор пользователя , добавившего рецепт в избранное
-    /// </summary>
+    /// <summary>Идентификатор пользователя, добавившего рецепт в избранное.</summary>
     public Guid UserId { get; private set; }
 
-    /// <summary>
-    /// Идентификатор рецепта 
-    /// </summary>
+    /// <summary>Идентификатор сохранённого рецепта.</summary>
     public Guid RecipeId { get; private set; }
 
-    /// <summary>
-    /// Дата и время добавления избранного
-    /// </summary>
+    /// <summary>Дата и время добавления рецепта в избранное в UTC.</summary>
     public DateTimeOffset CreatedAt { get; private set; }
 }
