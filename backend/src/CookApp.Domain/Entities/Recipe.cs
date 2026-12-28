@@ -23,6 +23,12 @@ public enum ModerationStatus
 /// <summary>Рецепт с составом, шагами приготовления и правилами публикации.</summary>
 public sealed class Recipe
 {
+    private List<RecipeIngredient> _ingredients = [];
+    private List<RecipeStep> _steps = [];
+
+    // При чтении из БД состав и шаги загружаются после создания рецепта.
+    private Recipe() { }
+
     /// <summary>Создаёт личный рецепт как минимум с одним ингредиентом и одним шагом.</summary>
     public Recipe(Guid authorId, string title, int servings, IEnumerable<(Product Product, decimal Quantity)> ingredients,
         IEnumerable<string> steps, string? description = null, int? cookingTimeMinutes = null)
@@ -66,10 +72,10 @@ public sealed class Recipe
     public DateTimeOffset UpdatedAt { get; private set; }
 
     /// <summary>Состав на исходное число порций. Один продукт может встречаться в нескольких строках.</summary>
-    public IReadOnlyList<RecipeIngredient> Ingredients { get; private set; } = [];
+    public IReadOnlyList<RecipeIngredient> Ingredients => _ingredients.AsReadOnly();
 
     /// <summary>Шаги приготовления в порядке выполнения.</summary>
-    public IReadOnlyList<RecipeStep> Steps { get; private set; } = [];
+    public IReadOnlyList<RecipeStep> Steps => _steps.OrderBy(step => step.Position).ToList().AsReadOnly();
 
     /// <summary>Указывает, опубликован ли рецепт автором и доступен ли он всем с учётом модерации.</summary>
     public bool IsPubliclyVisible =>
@@ -104,8 +110,8 @@ public sealed class Recipe
         Servings = servings;
         Description = description;
         CookingTimeMinutes = cookingTimeMinutes;
-        Ingredients = newIngredients.AsReadOnly();
-        Steps = newSteps.AsReadOnly();
+        _ingredients = newIngredients;
+        _steps = newSteps;
         UpdatedAt = DateTimeOffset.UtcNow;
     }
 

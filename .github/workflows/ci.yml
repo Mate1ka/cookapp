@@ -19,7 +19,8 @@ jobs:
       - uses: actions/cache@v5
         with:
           path: ~/.nuget/packages
-          key: nuget-${{ runner.os }}-${{ hashFiles('backend/**/*.csproj', 'backend/**/*.props') }}
+          key: nuget-${{ runner.os }}-${{ hashFiles('backend/**/*.csproj', 'backend/**/*.props', 'dotnet-tools.json') }}
+      - run: dotnet tool restore
       - run: dotnet restore backend/CookApp.slnx
       - run: dotnet format backend/CookApp.slnx --verify-no-changes --no-restore
       - run: dotnet build backend/CookApp.slnx -c Release --no-restore -warnaserror
@@ -29,6 +30,8 @@ jobs:
           export COOKAPP_PASSWORD="$(openssl rand -hex 24)"
           docker compose -f infra/docker-compose.yml up -d --wait --wait-timeout 90 postgres
           export ConnectionStrings__CookApp="Host=127.0.0.1;Database=cookapp;Username=cookapp;Password=$COOKAPP_PASSWORD"
+          dotnet ef migrations has-pending-model-changes --project backend/src/CookApp.Infrastructure --startup-project backend/src/CookApp.Api --configuration Release --no-build
+          dotnet ef database update --project backend/src/CookApp.Infrastructure --startup-project backend/src/CookApp.Api --configuration Release --no-build
           dotnet test backend/CookApp.slnx -c Release --no-build
 
   frontend:

@@ -37,11 +37,23 @@ $env:ConnectionStrings__CookApp = "Host=127.0.0.1;Port=$($db.POSTGRES_PORT);Data
 Remove-Variable db
 ```
 
-**Миграции пока пропустите.** На пустом томе [скрипт инициализации](infra/postgres/init.sql) создаёт роль приложения. В каркасе ещё нет `DbContext` и миграций EF Core. Команду `dotnet ef database update` добавим в сценарий вместе с первой миграцией в [BE-02](docs/implementation-plan.md#этап-2-backend-домен-база-данных-и-общие-сервисы).
+На пустом томе [скрипт инициализации](infra/postgres/init.sql) создаёт роль приложения. В том же окне восстановите локальный [dotnet-ef](dotnet-tools.json) и примените [миграции](backend/src/CookApp.Infrastructure/Migrations/). Повторяйте `database update` после получения новых миграций. API сам схему не меняет.
+
+```powershell
+dotnet tool restore
+dotnet ef database update --project backend/src/CookApp.Infrastructure --startup-project backend/src/CookApp.Api
+```
+
+Если Windows блокирует манифест инструмента, установите ту же версию в локальный каталог проекта. В следующих командах вместо `dotnet ef` используйте `.\artifacts\ef\dotnet-ef.exe`.
+
+```powershell
+dotnet tool install dotnet-ef --tool-path ./artifacts/ef --version 10.0.16
+.\artifacts\ef\dotnet-ef.exe database update --project backend/src/CookApp.Infrastructure --startup-project backend/src/CookApp.Api
+```
 
 ### Тесты и запуск API
 
-В **первом окне** соберите решение, выполните тесты и оставьте API запущенным. Если два теста PostgreSQL пропущены, проверьте, что задали строку подключения в этом окне. Если API сообщает об отсутствии сертификата HTTPS, выполните `dotnet dev-certs https` и повторите запуск.
+В **первом окне** соберите решение, выполните тесты и оставьте API запущенным. Если тесты PostgreSQL пропущены, проверьте, что задали строку подключения в этом окне. Если API сообщает об отсутствии сертификата HTTPS, выполните `dotnet dev-certs https` и повторите запуск.
 
 ```powershell
 dotnet build backend/CookApp.slnx
@@ -380,7 +392,7 @@ cookapp/
 
 #### Проверки качества
 
-Выполняйте команды из корня репозитория. Нужны .NET 10 SDK и [Node.js с pnpm](#запуск-веб-клиента). Перед первой проверкой выполните `dotnet restore backend/CookApp.slnx` и `pnpm --dir frontend install --frozen-lockfile`. Для двух тестов с реальной базой [запустите PostgreSQL и задайте строку подключения](#локальный-postgresql).
+Выполняйте команды из корня репозитория. Нужны .NET 10 SDK и [Node.js с pnpm](#запуск-веб-клиента). Перед первой проверкой выполните `dotnet restore backend/CookApp.slnx` и `pnpm --dir frontend install --frozen-lockfile`. Для тестов с реальной базой [запустите PostgreSQL, задайте строку подключения и примените миграции](#локальный-postgresql).
 
 | Задача | Backend (C#) | Frontend (TypeScript и TSX) |
 |---|---|---|
@@ -411,7 +423,7 @@ pnpm --dir frontend test:e2e
 
 [GitHub Actions](.github/workflows/ci.yml) при каждом push и pull request запускает две параллельные проверки на Ubuntu.
 
-- **Backend** кеширует пакеты NuGet, проверяет форматирование, собирает Release с анализаторами и запускает xUnit. Docker Compose поднимает отдельную PostgreSQL 18 с одноразовыми паролями и ждёт готовности роли `cookapp`. При `CI=true` отсутствие `ConnectionStrings__CookApp` приводит к ошибке двух тестов базы. Локально без этой переменной подключения они пропускаются.
+- **Backend** кеширует пакеты NuGet, проверяет форматирование и собирает Release с анализаторами. Docker Compose поднимает отдельную PostgreSQL 18 с одноразовыми паролями. CI сверяет модель со снимком EF, применяет миграции и запускает xUnit. При `CI=true` строка подключения обязательна. Локально без `ConnectionStrings__CookApp` тесты с реальной базой пропускаются.
 - **Frontend** кеширует хранилище pnpm, устанавливает зависимости из lock-файла, запускает Oxfmt, Oxlint и Vitest с Testing Library. Команда `pnpm build` проверяет типы и собирает клиент для теста Playwright.
 
 ### Backend
@@ -432,7 +444,9 @@ pnpm --dir frontend test:e2e
 
 В [CookApp.Domain.Entities](backend/src/CookApp.Domain/Entities/) рецепт создаётся личным. `Recipe.Update` проверяет все новые данные до замены состава и шагов. `Publish` требует одобрения всех продуктов, наличие цены не проверяется. Для каталога и [избранного](docs/be-01a-favorite.md) используйте `Recipe.IsPubliclyVisible` — это совместная проверка публикации и модерации. Снятие с публикации сохраняет ограничение модератора, а восстановление снимает только это ограничение. Для проверки правил запускайте `dotnet test backend/tests/CookApp.UnitTests`.
 
-Для каркаса нужен .NET 10 SDK. API запускается и без базы. Тесты с реальным PostgreSQL выполняются, если в окружении задана [строка подключения](#локальный-postgresql). Команды сборки, тестирования и запуска выполняются из корня репозитория.
+[CookAppDbContext](backend/src/CookApp.Infrastructure/CookAppDbContext.cs) использует общий с проверкой готовности `NpgsqlDataSource`. Миграция `InitialCreate` создаёт девять таблиц. Хранение избранного выделено в [BE-02a](docs/be-02a-favorite.md). Для уникальности email PostgreSQL вычисляет `NormalizedEmail` через `lower(btrim("Email"))`. Название продукта нормализует домен. При загрузке рецепта EF подгружает шаги, состав и продукты для доменных проверок.
+
+Для каркаса нужен .NET 10 SDK. API запускается и без базы. Для интеграционных тестов [задайте строку подключения и примените миграции](#локальный-postgresql). Команды сборки, тестирования и запуска выполняются из корня репозитория.
 
 ```sh
 dotnet build backend/CookApp.slnx

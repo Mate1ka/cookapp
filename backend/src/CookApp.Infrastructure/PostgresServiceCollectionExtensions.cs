@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 
@@ -7,7 +8,7 @@ public static class PostgresServiceCollectionExtensions
 {
     public static IServiceCollection AddPostgres(this IServiceCollection services, string? connectionString)
     {
-        return services.AddSingleton(_ =>
+        services.AddSingleton(_ =>
         {
             if (string.IsNullOrWhiteSpace(connectionString))
             {
@@ -16,5 +17,9 @@ public static class PostgresServiceCollectionExtensions
 
             return NpgsqlDataSource.Create(connectionString);
         });
+
+        return services.AddDbContext<CookAppDbContext>((provider, options) =>
+            options.UseNpgsql(provider.GetRequiredService<NpgsqlDataSource>(),
+                postgres => postgres.UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery)));
     }
 }

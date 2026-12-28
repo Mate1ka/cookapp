@@ -19,3 +19,6 @@ csharp_prefer_braces = true
 dotnet_diagnostic.IDE0161.severity = warning
 dotnet_diagnostic.IDE0065.severity = warning
 dotnet_diagnostic.IDE0011.severity = warning
+
+[backend/src/CookApp.Infrastructure/Migrations/*.cs]
+generated_code = true
